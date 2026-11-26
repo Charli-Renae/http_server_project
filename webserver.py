@@ -2,6 +2,7 @@ import sys
 import socket
 import threading
 import time
+from request import Request
 from datetime import datetime
 
 PORT_NUM = 80
@@ -14,30 +15,46 @@ def serverLog(address, request, status):
     msg = now + str(address) + str(request) + str(status)
     print(msg)
 
-#returns dictionary containing request method, path, and version
-def getRequest(header):
-    line = header[0:header.find("\r\n")]
-    if line.count(' ') != 2:
-            raise SyntaxError("invalid header")
-            return null
-    splitLine = line.split()
-    request = {
-        "method": splitLine[0],
-        "path": splitLine[1],
-        "version": splitLine[2] 
-    }
-    return request
+def hasHeader(buffer):
+    delimiter = "\r\n\r\n"
+    if buffer.decode(CHAR_ENC).find(delimiter) == -1:
+        return False
+    return True
+
+def getHeader(msg):
+    index = msg.find("\r\n\r\n")
+    return msg[:index+4]
 
 #returns integer in content length field. returns -1 on ValueError
-def getContentLength(header):
-    start = header.find("Content-Length")
-    line = header[start:header.find("\r\n", start)]
+def getContentLength(header_string):
+    if "content-length" not in header_string.lower():
+        return 0
+    start_index = header_string.lower().find("content-length")
+    end_index = header_string.find("\r\n", start_index)
+    line = header_string[start_index:end_index]
     try: 
-        length = int(line[line.find(":"):])
+        length = int(line[line.find(":")+1:].strip())
         return length
     except ValueError:
-        return -1
+        raise SyntaxError("content length expects number")
     
+def readMessage(socket, buffer):
+    #print("buffer contents on readMessage call:\n" + buffer.decode(CHAR_ENC))
+    while not hasHeader(buffer):
+        buffer.extend(socket.recv(MAX_MSG))
+    decoded = buffer.decode(CHAR_ENC)
+    header = getHeader(decoded)
+    del buffer[:len(header)]
+    length = getContentLength(header)
+    body = bytearray
+    if length > 0:
+        while length > len(buffer):
+            buffer.extend(socket.recv(MAX_MSG))
+        body = buffer[:length]
+        del buffer[:length] 
+    return Request(header, body, length)
+
+
 #clients function
 def clientThread(clientSocket):
     #read until "\r\n\r\n" or read content length header
@@ -51,37 +68,11 @@ def clientThread(clientSocket):
     #do not clear buffer as it may contain data for next message
     #process request and loop once finished
     buffer = bytearray()
+    
     while True:
-        code = 500
-        buffer.extend(clientSocket.recv(MAX_MSG))       #WHAT IF RECV READS TWO REQUESTS INTO BUFFER(recv will block)
-        r = buffer.decode(CHAR_ENC)
-        index = r.find("\r\n\r\n")
-        if index == -1:
-            continue
-        header = r[:index+4]
-        del buffer[:index+4]
-        try:
-            request = getRequest(header)
-        except SyntaxError:
-            code = 400
-        length = 0
-        msg = ""
-        if (
-            request["method"] == "POST"
-            or request["method"] == "PUT"
-        ):
-            length = getContentLength(header)
-            if length == -1:
-                code = 400
-            else:
-                while length < len(buffer):
-                    print(str(length) + " " + str(len(buffer)))
-                    buffer.extend(clientSocket.recv(MAX_MSG))
-            msg = buffer[:length].decode(CHAR_ENC)
-            del buffer[:length]
-        serverLog(socket.gethostname() + PORT_NUM, request, code)
-        print(msg)
-
+        request = readMessage(clientSocket, buffer)
+        serverLog(socket.gethostname() + PORT_NUM, request.header, 200)
+        print(request.body)
 
 if len(sys.argv) > 1:
     PORT_NUM = sys.argv[1]

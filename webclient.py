@@ -1,5 +1,6 @@
 import sys
 import socket
+import time
 
 HOST_URL = sys.argv[1]
 PORT_NUM = sys.argv[2]
@@ -13,17 +14,16 @@ status = s.connect_ex((HOST_URL,int(PORT_NUM)))			#connect to remote address wit
 if status != 0: 				
 	print("Socket failed to connect")	
 	exit()
-for i in range(2):
+for i in range(100):
 	line1 = "POST / " + PROTOCOL
 	line2 = "Host: " + HOST_URL
-	line3 = "Content-Length: 6"
-	line4 = "Hello!"
-	msg = line1 + LF + line2 + LF + line3 + LF + LF + line4
-
-s.sendall(msg.encode(CHAR_ENC))				#send msg to socket, if return is 0, message fails to send and exits
- 
-
-print("Sending message to port " + PORT_NUM + LF + msg)
+	line3 = "Content-Type: text/plain"
+	line5 = "message number: " + str(i)
+	line4 = "Content-Length: " + str(len(line5))
+	msg = line1 + LF + line2 + LF + line3  + LF + line4 + LF + LF + line5
+	s.sendall(msg.encode(CHAR_ENC))				#send msg to socket, if return is 0, message fails to send and exits
+	print("Sending message to port " + PORT_NUM + LF + msg)
+	time.sleep(1)
 
 r = s.recv(4096)
 
