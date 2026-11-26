@@ -14,7 +14,7 @@ status = s.connect_ex((HOST_URL,int(PORT_NUM)))			#connect to remote address wit
 if status != 0: 				
 	print("Socket failed to connect")	
 	exit()
-for i in range(100):
+for i in range(10):
 	line1 = "POST / " + PROTOCOL
 	line2 = "Host: " + HOST_URL
 	line3 = "Content-Type: text/plain"
@@ -25,7 +25,7 @@ for i in range(100):
 	print("Sending message to port " + PORT_NUM + LF + msg)
 	time.sleep(1)
 
-r = s.recv(4096)
+r = s.recv(MAX_MSG)
 
 print(r.decode(CHAR_ENC))
 

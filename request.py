@@ -5,10 +5,11 @@ class Request:
         "version": "",
         "host": "",
         "content-type": "",
-        "content-length": 0
+        "content-length": 0,
+        "connection-type": ""
     }
-    body = bytearray
-    def __init__(self, header_string, body, length=0):
+    body = bytearray()
+    def __init__(self, header_string, body, length=0, connection="close"):
         self.body = body
         line = header_string[0:header_string.find("\r\n")]
         if line.count(' ') != 2:
@@ -19,6 +20,7 @@ class Request:
         if self.header["method"] == "POST" or self.header["method"] == "PUT":
             self._set_content_type_(header_string)
             self.header["content-length"] = length
+        self.header["connection-type"] = connection
     
     #constructor helper 
     def _set_host_(self, header_string):
@@ -49,3 +51,24 @@ class Request:
             self.header["content-length"] = int(line[line.find(":"):].strip())
         except ValueError:
             raise SyntaxError("content length expects number")
+    
+    def getMethod(self):
+        return self.header["method"]
+    
+    def getPath(self):
+        return self.header["path"]
+
+    def getVersion(self):
+        return self.header["version"]
+
+    def getHost(self):
+        return self.header["host"]
+
+    def getContentType(self):
+        return self.header["content-type"]
+
+    def getContentLength(self):
+        return self.header["content-length"]
+
+    def getConnectionType(self):
+        return self.header["connection-type"]

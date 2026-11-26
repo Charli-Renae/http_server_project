@@ -9,6 +9,7 @@ PORT_NUM = 80
 MAX_MSG = 4096
 CHAR_ENC = "ISO-8859-1"
 MAX_CLIENTS = 5
+SERVER_NAME = "Charli_Web_Server"
 
 def serverLog(address, request, status):
     now = datetime.now().strftime("[%Y-%m-%d %H:%M:%S]")
@@ -37,7 +38,18 @@ def getContentLength(header_string):
         return length
     except ValueError:
         raise SyntaxError("content length expects number")
-    
+
+
+#read until "\r\n\r\n" or read content length header
+#read set ammount from socket into buffer
+#if buffer doesnt contain "\r\n\r\n", keep reading until it does
+#set index of first "\r\n\r\n" to k and read buffer[0-k] as header
+#remove buffer[0-k]
+#find Content-Length header line and set message length to l
+#if buffer.size < l, continue reading from socket until buffer.size > l
+#read l bytes of buffer into msg and remove bytes from buffer
+#do not clear buffer as it may contain data for next message
+#process request and loop once finished
 def readMessage(socket, buffer):
     #print("buffer contents on readMessage call:\n" + buffer.decode(CHAR_ENC))
     while not hasHeader(buffer):
@@ -46,7 +58,7 @@ def readMessage(socket, buffer):
     header = getHeader(decoded)
     del buffer[:len(header)]
     length = getContentLength(header)
-    body = bytearray
+    body = bytearray()
     if length > 0:
         while length > len(buffer):
             buffer.extend(socket.recv(MAX_MSG))
@@ -54,25 +66,52 @@ def readMessage(socket, buffer):
         del buffer[:length] 
     return Request(header, body, length)
 
+#Build response to client based on Request req
+#Reply Format:
+#------------------------------------------------------
+#[Version] [Code]
+#Date: [DATE] [TIME]
+#Server: [SERVER_NAME]
+#Content-Type: [CONTENT_TYPE]
+#Content-Length: [CONTENT_LENGTH]
+#Connection: [open/close]
+#
+#[BODY]
+#--------------------------------------------------------
+def buildResponse(request, code, body, ctype):
+    version = request.getVersion()
+    now = datetime.now().strftime("%a, %d %b %C %T %Z")
+    length = len(body)
+    connection = request.getConnectionType()
+    lines = []
+    
+    lines.append(version + " " + code)
+    lines.append("Date: " + now)
+    lines.append("Server: " + SERVER_NAME)
+    lines.append("Content-Type: " + ctype)
+    lines.append("Content-Length: " + str(length))
+    lines.append("Connection: " + connection)
+
+    msg = bytearray()
+    lf = "\r\n"
+    for line in lines:
+        msg.extend(line.encode(CHAR_ENC))
+        msg.extend(lf.encode(CHAR_ENC))
+    msg.extend(body)
+    return msg
+
 
 #clients function
 def clientThread(clientSocket):
-    #read until "\r\n\r\n" or read content length header
-    #read set ammount from socket into buffer
-    #if buffer doesnt contain "\r\n\r\n", keep reading until it does
-    #set index of first "\r\n\r\n" to k and read buffer[0-k] as header
-    #remove buffer[0-k]
-    #find Content-Length header line and set message length to l
-    #if buffer.size < l, continue reading from socket until buffer.size > l
-    #read l bytes of buffer into msg and remove bytes from buffer
-    #do not clear buffer as it may contain data for next message
-    #process request and loop once finished
     buffer = bytearray()
     
     while True:
         request = readMessage(clientSocket, buffer)
         serverLog(socket.gethostname() + PORT_NUM, request.header, 200)
         print(request.body)
+        msg = "HELLO WORLD!"
+        response = buildResponse(request, "200 OK", msg.encode(CHAR_ENC), request.getContentType())
+        clientSocket.sendall(response)
 
 if len(sys.argv) > 1:
     PORT_NUM = sys.argv[1]
