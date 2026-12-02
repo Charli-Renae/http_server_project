@@ -86,7 +86,7 @@ def buildResponse(request, code, body, ctype):
     connection = request.getConnectionType()
     lines = []
     
-    lines.append(version + " " + code)
+    lines.append(version + " " + str(code))
     lines.append("Date: " + now)
     lines.append("Server: " + SERVER_NAME)
     lines.append("Content-Type: " + ctype)
@@ -109,14 +109,18 @@ def clientThread(clientSocket):
     while True:
         request = readMessage(clientSocket, buffer)
         code = 404
+        response_body = bytearray()
         match request.getMethod():
+            case "GET":
+                code = manager.get(request.getPath(), response_body)
             case "POST":
                 code = manager.post(request.getPath(), request.getBody())
+            case "PUT":
+                code = manager.put(request.getPath(), request.getBody())
         serverLog(socket.gethostname() + PORT_NUM, request.header, code)
 
         print(request.body)
-        msg = "HELLO WORLD!"
-        response = buildResponse(request, "200 OK", msg.encode(CHAR_ENC), request.getContentType())
+        response = buildResponse(request, code, response_body, request.getContentType())
         clientSocket.sendall(response)
 
 if len(sys.argv) > 1:

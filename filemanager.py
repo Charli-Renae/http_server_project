@@ -23,21 +23,44 @@ class FileManager:
                 raise ValueError("filename not allowed")
         if new_path.is_dir():
             raise IsADirectoryError("directory with this name already exists")
-        if not replace and self._path_already_exists_(new_path):
-            raise FileExistsError("file already exists")
-
+        overwrite = False
+        if self._path_already_exists_(new_path):
+            if not replace:
+                raise FileExistsError("file already exists")
+            else: overwrite = True
         new_path.parent.mkdir(parents=True, exist_ok=True)
         mode = 'wb' if replace else 'xb'
         with open(new_path, mode) as file:
             file.write(body)
-        
+        if overwrite: return "overwrite"
+        else: return "create"
 
+    def _read_file_(self, path, body):
+        path = path.lstrip("/")
+        full_path = (self.root / path).resolve()
+
+        if not self._is_in_root_(full_path):
+            raise PermissionError("path not in server root")
+        if not self._path_already_exists_(full_path):
+            raise FileNotFoundError("file not found")
+        if full_path.is_dir():
+            for child in full_path.iterdir():
+                body.extend(child.name + "\r\f") 
+        else:
+            with open(full_path, 'rb') as file:
+                body.extend(file.read())
+        return body
 
         
 
     #GET method
     # return file or folder listing
-
+    def get(self, path, body):
+        try:
+            self._read_file_(path, body)
+            return 200
+        except PermissionError: return 403
+        except FileNotFoundError: return 404
     #HEAD method
     # return only file headers
 
@@ -46,8 +69,10 @@ class FileManager:
     #   createfile(path, body, replace=False)   *Catch any errors raised from createfile and return as codes
     # return code on success or failure
     def post(self, path, body):
+        
         try:
             self._create_file_(path, body)
+            return 201
         except IsADirectoryError:
             return 400
         except PermissionError:
@@ -58,12 +83,29 @@ class FileManager:
             return 400
         except FileExistsError:
             return 409
-        return 200
+    
+
     #PUT method
     # create the file or replace it if it already exists
     #   createfile(path, body, replace=True)    *Catch any errors raised from createFile and return as codes
     #return code on create or replaced
-
+    def put(self, path, body):
+        
+        try:
+            if self._create_file_(path, body, replace=True) == "overwrite":
+                return 200
+            else: return 201
+        except IsADirectoryError:
+            return 400
+        except PermissionError:
+            return 403
+        except ValueError:
+            return 400
+        except IsADirectoryError:
+            return 400
+        except FileExistsError:
+            return 409
+        
     #DELETE method
     # remove file
 
