@@ -14,8 +14,8 @@ status = s.connect_ex((HOST_URL,int(PORT_NUM)))			#connect to remote address wit
 if status != 0: 				
 	print("Socket failed to connect")	
 	exit()
-for i in range(10):
-	line1 = "POST / " + PROTOCOL
+for i in range(1):
+	line1 = "POST /a/beee/ceeee/eeeee/oooo/msg.txt/meow.txt " + PROTOCOL
 	line2 = "Host: " + HOST_URL
 	line3 = "Content-Type: text/plain"
 	line5 = "message number: " + str(i)

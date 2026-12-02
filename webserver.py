@@ -3,6 +3,7 @@ import socket
 import threading
 import time
 from request import Request
+from filemanager import FileManager
 from datetime import datetime
 
 PORT_NUM = 80
@@ -107,7 +108,12 @@ def clientThread(clientSocket):
     
     while True:
         request = readMessage(clientSocket, buffer)
-        serverLog(socket.gethostname() + PORT_NUM, request.header, 200)
+        code = 404
+        match request.getMethod():
+            case "POST":
+                code = manager.post(request.getPath(), request.getBody())
+        serverLog(socket.gethostname() + PORT_NUM, request.header, code)
+
         print(request.body)
         msg = "HELLO WORLD!"
         response = buildResponse(request, "200 OK", msg.encode(CHAR_ENC), request.getContentType())
@@ -115,7 +121,7 @@ def clientThread(clientSocket):
 
 if len(sys.argv) > 1:
     PORT_NUM = sys.argv[1]
-
+manager = FileManager()
 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 s.bind((socket.gethostname(),int(PORT_NUM)))
 print(socket.gethostname())

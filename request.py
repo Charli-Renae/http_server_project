@@ -41,7 +41,7 @@ class Request:
         self.header["content-type"] = line[line.find(":")+1:].strip()
 
     #server is expected to pass length of body if POST or PUT 
-    def _set_content_length(self, header_string):
+    def _set_content_length_(self, header_string):
         if "content-length" not in header_string.lower():
             raise SyntaxError("missing content length")
         start_index = header_string.lower().find("content-length")
@@ -72,3 +72,6 @@ class Request:
 
     def getConnectionType(self):
         return self.header["connection-type"]
+    
+    def getBody(self):
+        return self.body
