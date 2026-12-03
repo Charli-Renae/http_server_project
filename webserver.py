@@ -12,10 +12,21 @@ CHAR_ENC = "ISO-8859-1"
 MAX_CLIENTS = 5
 SERVER_NAME = "Charli_Web_Server"
 
-def serverLog(address, request, status):
+code_name = {
+    200: "200 OK",
+    201: "201 Created",
+    400: "400 Bad Request",
+    403: "403 Forbidden",
+    404: "404 Not Found",
+    409: "409 Conflict",
+    500: "500 Internal Server Error",
+    501: "501 Not Implemented" 
+}
+
+def serverLog(address, method, code, length):
     now = datetime.now().strftime("[%Y-%m-%d %H:%M:%S]")
-    msg = now + str(address) + str(request) + str(status)
-    print(msg)
+    #msg = now + " " + str(address) + " " + str(request) + str(code)
+    print(f"{now} {address} {method} {code} {length} bytes")
 
 def hasHeader(buffer):
     delimiter = "\r\n\r\n"
@@ -79,14 +90,16 @@ def readMessage(socket, buffer):
 #
 #[BODY]
 #--------------------------------------------------------
-def buildResponse(request, code, body, ctype):
+def buildResponse(request, code, body, ctype, error_msg):
     version = request.getVersion()
     now = datetime.now().strftime("%a, %d %b %C %T %Z")
-    length = len(body)
+    length = len(body) + len(error_msg)
     connection = request.getConnectionType()
+    if error_msg:
+        ctype = "plain/text"
     lines = []
     
-    lines.append(version + " " + str(code))
+    lines.append(version + " " + (code_name[code]))
     lines.append("Date: " + now)
     lines.append("Server: " + SERVER_NAME)
     lines.append("Content-Type: " + ctype)
@@ -98,30 +111,67 @@ def buildResponse(request, code, body, ctype):
     for line in lines:
         msg.extend(line.encode(CHAR_ENC))
         msg.extend(lf.encode(CHAR_ENC))
-    msg.extend(body)
+    msg.extend(lf.encode(CHAR_ENC))
+    if any(body):                   # dont send a body that has been zeroed (HEAD)
+        msg.extend(body)
+    msg.extend(error_msg.encode(CHAR_ENC))
     return msg
 
-
+#default response for 400 BAD REQUEST
+def buildBadResponse():
+    code = "400 Bad Request"
+    now = datetime.now().strftime("%a, %d %b %C %T %Z")
+    length = 0
+    connection = "close"
+    lines = []
+    lines.append(str(code))
+    lines.append("Date: " + now)
+    lines.append("Server: " + SERVER_NAME)
+    lines.append("Content-Length: " + str(length))
+    lines.append("Connection: " + connection)
+    msg = bytearray()
+    lf = "\r\n"
+    for line in lines:
+        msg.extend(line.encode(CHAR_ENC))
+        msg.extend(lf.encode(CHAR_ENC))
+    msg.extend(lf.encode(CHAR_ENC))
+    return msg
+    
 #clients function
 def clientThread(clientSocket):
-    buffer = bytearray()
-    
+    buffer = bytearray() 
     while True:
-        request = readMessage(clientSocket, buffer)
-        code = 404
+        code = 501
         response_body = bytearray()
-        match request.getMethod():
-            case "GET":
-                code = manager.get(request.getPath(), response_body)
-            case "POST":
-                code = manager.post(request.getPath(), request.getBody())
-            case "PUT":
-                code = manager.put(request.getPath(), request.getBody())
-        serverLog(socket.gethostname() + PORT_NUM, request.header, code)
-
-        print(request.body)
-        response = buildResponse(request, code, response_body, request.getContentType())
-        clientSocket.sendall(response)
+        response_type = ""
+        try:
+            request = readMessage(clientSocket, buffer) 
+            match request.getMethod():
+                case "GET":
+                    (code,error_msg) = manager.get(request.getPath(), response_body)
+                    response_type = manager.getFileType(request.getPath())
+                case "HEAD":
+                    (code,error_msg) = manager.get(request.getPath(), response_body)
+                    response_type = manager.getFileType(request.getPath())
+                    response_body[:] = b"\x00" * len(response_body)         #zero out response body but leave its length
+                case "POST":
+                    (code,error_msg) = manager.post(request.getPath(), request.getBody())
+                    response_type = request.getContentType()
+                case "PUT":
+                    (code,error_msg) = manager.put(request.getPath(), request.getBody())
+                    response_type = request.getContentType()
+                case "DELETE":
+                    (code,error_msg) = manager.delete(request.getPath())        #DELETE has no body
+            address = socket.gethostname() + ":" + PORT_NUM
+            header = request.getMethod() + " " + request.getPath()
+            length = len(response_body)
+            serverLog(address, header, code_name[code], length)
+            response = buildResponse(request, code, response_body, response_type, error_msg)
+            clientSocket.sendall(response)
+        except SyntaxError:
+            code = 400 
+            response = buildBadResponse()
+            clientSocket.sendall(response)
 
 if len(sys.argv) > 1:
     PORT_NUM = sys.argv[1]

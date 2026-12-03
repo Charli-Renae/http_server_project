@@ -15,7 +15,7 @@ if status != 0:
 	print("Socket failed to connect")	
 	exit()
 for i in range(1):
-	line1 = "GET /msg2.txt " + PROTOCOL
+	line1 = "GET /private " + PROTOCOL
 	line2 = "Host: " + HOST_URL
 	line3 = "Content-Type: text/plain"
 	line5 = "message number: " + str(i)
